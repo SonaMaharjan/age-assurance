@@ -1,0 +1,35 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Large Model Weights (exceeds GitHub 100MB limit; use Git LFS or GitHub Releases)
+*.keras
+*.h5
+*.pt
+*.pth
+
+# Generated Predictions & Raw Large Datasets
+test_predictions.csv
+fairface_metadata_stratified.csv
+
+# Agent & Action Plan System Prompts
+AGENTS.md
+agents.md
+PROJECT_ACTION_PLAN.md
+PROJECT_QA_FOR_README.md
+
+# Jupyter Notebook Checkpoints
+.ipynb_checkpoints/
+
+# macOS System Files
+.DS_Store
+
+# Virtual Environments
+venv/
+env/
+.venv/
+
+# Caches
+.cache/
+/tmp/
