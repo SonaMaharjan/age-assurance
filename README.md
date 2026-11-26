@@ -172,9 +172,11 @@ If an image fails any gate, the system refuses to predict and prompts the user w
 
 ---
 
-### Phase 5: Operational Policy Simulation (`06_policy_simulation.ipynb`)
+### Phase 5: Operational Policy Simulation & Dual-Tier Architecture (`06_policy_simulation.ipynb`)
 
-In real-world deployment, platforms do not use raw predictions directly. They enforce safety-buffered operational policies modeled after retail verification standards (**British Standards Institution PAS 1296:2018** and **ISO/IEC 27566**):
+In real-world deployment, platforms do not use raw neural network predictions as unassisted binary gatekeepers. They enforce safety-buffered operational policies modeled after retail verification standards (**British Standards Institution PAS 1296:2018** and **ISO/IEC 27566**).
+
+#### 1. Benchmark Policy Simulation (14,655 Test Faces)
 
 | Operational Policy | Rule Definition | Safety Risk (Minors Passed) | Friction Rate (Adults Challenged) | Total Population Challenged |
 | :--- | :--- | :--- | :--- | :--- |
@@ -182,10 +184,23 @@ In real-world deployment, platforms do not use raw predictions directly. They en
 | **Challenge 21 (Moderate Buffer)** | Pass if predicted 20+ AND P(Adult) >= 0.85 | **4.66% (168 / 3,606)** | **30.28% (3,346 / 11,049)** | 46.29% (6,784 / 14,655) |
 | **Challenge 25 (High Safety Buffer)** | Pass if predicted 30+ OR (20-29 with P(Adult) >= 0.95) | **3.63% (131 / 3,606)** | **38.84% (4,291 / 11,049)** | 52.99% (7,766 / 14,655) |
 
-#### Operational Findings:
-1. **Challenge 18 is Legally Unviable:** A zero-buffer approach mistakenly passes **15.25% of true minors**, creating severe regulatory liability under the UK Online Safety Act and EU DSA.
-2. **Challenge 21 Cuts Risk by 70%:** Introducing an 85% adult confidence buffer cuts minor leakage from 15.25% down to **4.66%**, at the commercial cost of requiring 30.28% of adults to produce physical ID.
-3. **The Demographic Friction Gap:** Because adult women are predicted younger than men, enforcing Challenge 21 challenges **41.7% of adult females** for physical ID compared to only **20.4% of adult males** - meaning women bear more than double the manual verification burden.
+#### 2. The Pareto Frontier & Executive Decision Matrix
+By sweeping the adult confidence threshold $\theta \in [0.0, 1.0]$ across 101 steps, we map the continuous operational Pareto frontier between child safety risk and adult friction:
+* **The Regulatory Target Zone ($\le 5.0\%$ Risk):** Achieved at $\theta = 0.85$ (Challenge 21), where minor leakage is pushed down to 4.66%.
+* **Diminishing Returns:** To push child leakage below 1.5% ($\theta = 0.94$), adult friction surges to **46.12%**, meaning nearly half of all adult users must be manually challenged to capture the final 3% of underage users.
+
+#### 3. Demographic Disparities in Verification Friction
+While Challenge 21 delivers regulatory child safety, the resulting 30.28% adult verification burden is demographically asymmetric:
+* **Gender Friction Disparity:** Adult women face **41.70% friction** compared to **20.36% for adult men** (a 2.05x disparity). This is the direct real-world consequence of the female directional bias (-0.096 brackets younger) discovered in Phase 3.
+* **Racial Disparity & Four-Fifths Violation:** East Asian adults face **48.91% friction** and Southeast Asian adults face **42.14% friction**, compared to **19.71% for Middle Eastern adults** and **24.46% for White adults**. Under the EEOC Four-Fifths rule, this represents an adverse impact ratio of 0.403 (well below the 0.80 compliance standard).
+* **Age Cohort Concentration:** Friction is heavily concentrated in young adults: **55.10% of adults aged 20-29** are challenged, while mature adults (30+) experience less than 15% friction.
+
+#### 4. Dual-Tier Production Routing Architecture
+To resolve the binary gatekeeper failure, we implement a 3-tier triage architecture:
+1. **Tier 1 (Instant Auto-Pass, P(Adult) >= 0.85):** **53.7% of all users** pass immediately with zero document upload and **97.87% adult purity** (only 2.13% minor contamination).
+2. **Tier 2 (Step-Up ID Verification, Ambiguous Zone):** Only **29.0% of users** are routed to manual document upload (passport / driving licence), safely intercepting 1,056 real minors who attempt to pass.
+3. **Tier 3 (Child-Safe Mode / Minor Quarantine, P(Minor) >= 0.85):** **17.3% of users** are placed directly into restricted child-safe mode with **93.96% minor precision**.
+* **Financial Impact:** At industry-standard vendor rates ($1.50 per ID check), this architecture cuts document verification expenses from **$21,982.50 down to $6,373.50**, achieving a direct **71.0% cost reduction ($15,609 saved per 14.6k users)**.
 
 ---
 
