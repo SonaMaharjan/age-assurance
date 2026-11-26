@@ -3,22 +3,47 @@
 
 ---
 
+## Motivation: Child Online Safety, CSAM Prevention, and the Privacy Dilemma
+
+The origin of this project came from a direct discussion with a **Child Sexual Abuse Material (CSAM) prevention specialist at a major Big Tech company**. 
+
+While discussing operational prevention methods implemented across major social and content platforms (such as TikTok, Instagram, and YouTube) to protect minors and detect grooming behaviors, one critical vulnerability repeatedly emerged:
+> **How can a platform verify that a user is not simply lying about their date of birth during registration?**
+
+### The Scale of the Real-World Problem:
+Self-declared age on the internet has completely broken down. According to research by the UK communications regulator **Ofcom (Children and Parents: Media Use and Attitudes Report, 2022)**, approximately **32% of children aged 8 to 11, and over 60% of children aged 12 to 15**, maintain social media accounts with adult age profiles simply by selecting an older birth year on signup forms. This unverified access exposes children to age-inappropriate content, direct messaging from adults, and commercial profiling.
+
+### The Problem with Document and ID Uploads:
+The default corporate reaction to tightening laws (such as the **UK Online Safety Act 2023**, the **EU Digital Services Act Art. 28**, and the **Irish Online Safety Code**) has been document verification - requiring users to upload government identity documents (passports, national ID cards, driver's licenses). However, this creates severe real-world problems:
+1. **Severe Digital Privacy Risks:** Requiring millions of regular users to upload government IDs to private tech companies creates centralized honey pots for identity theft, surveillance, and catastrophic database breaches.
+2. **User Reluctance and Abandonment:** Industry conversion audits show that asking for a government ID causes up to **40% to 50% user drop-off** during onboarding. Many digital citizens, including myself, are fundamentally uncomfortable handing over physical passports to social media companies.
+3. **Exclusion of Youth:** Millions of legitimate teenagers and young adults do not possess driver's licenses or active passports, locking them out of age-appropriate digital participation.
+
+### The Computer Vision Alternative:
+This prompted an applied engineering investigation: **Can privacy-preserving computer vision offer a safer alternative?** 
+
+Commercial age assurance providers (such as **Yoti**, audited under the UK Age Verification Certificate Scheme and deployed by Meta on Instagram) estimate age from an ephemeral selfie. The facial image is analyzed locally or transiently in memory to estimate age brackets, and then immediately deleted without extracting identity, indexing facial geometry, or building biometric databases.
+
+### What This Project Tests:
+Substituting physical ID cards with computer vision introduces four critical questions that must be audited before such systems can be trusted in production:
+* **How accurate are these models in reality?** Can a convolutional network reliably separate minors from adults?
+* **Is performance equitable across demographic groups?** Does the model exhibit algorithmic bias across gender, racial, and intersectional cohorts under the **EU AI Act (Art. 10)** and the **Four-Fifths Rule**?
+* **How brittle is the model under real-world camera conditions?** When users submit photos taken in dim bedrooms, with motion blur, or with aggressive mobile compression, does accuracy gracefully degrade or hit a catastrophic cliff edge?
+* **How should commercial policies (Challenge 18, Challenge 21, Challenge 25) be tuned?** What is the exact mathematical trade-off between stopping minors (**Safety Risk**) and inconveniencing legitimate adults (**Friction Rate**)?
+
+This repository provides an empirical, end-to-end evaluation addressing these questions.
+
+---
+
 ## Executive Summary
 
-Age assurance is the process of verifying a person's approximate age without requiring them to upload sensitive identity documents like passports, national ID cards, or driver's licenses. Driven by global child protection regulations (such as the UK Online Safety Act, the EU Digital Services Act, and the EU AI Act), digital platforms increasingly rely on computer vision models to estimate age directly from a selfie.
-
-However, real-world deployment presents three fundamental challenges:
-1. **The Human Agreement Ceiling:** Humans estimating age from faces achieve only ~60% exact agreement. High exact accuracy is bounded by natural human biological variance.
-2. **Algorithmic Fairness:** Do age estimation models perform equally across gender, racial, and intersectional subgroups, or do they create unlawful disparate impact?
-3. **Real-World Camera Degradation:** In production, users submit photos with motion blur, poor indoor lighting, low resolution, or mobile compression. At what point does model accuracy collapse, and does poor quality exacerbate demographic bias?
-
-This repository contains a full, end-to-end applied computer vision investigation addressing these questions. Using **97,698 facial images** from the FairFace benchmark across 7 racial categories and 14 intersectional subgroups, we train, test, fairness-audit, and stress-test deep convolutional architectures to establish an operational, production-ready age assurance system.
+Using **97,698 facial images** from the benchmark FairFace dataset across 7 racial categories and 14 intersectional subgroups, we train, test, fairness-audit, and stress-test deep convolutional architectures to evaluate production age assurance feasibility.
 
 ---
 
 ## Performance Benchmark At-A-Glance
 
-All models were evaluated on an independent, held-out test set of **14,655 faces** never seen during training or validation:
+All models were evaluated on an independent, held-out test split of **14,655 faces** never seen during training or validation:
 
 | Model Architecture | Input Resolution | Test Accuracy (Exact) | Macro-F1 Score | Off-By-One Accuracy (+/- 1 Bracket) | Cross-Entropy Loss |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -27,12 +52,13 @@ All models were evaluated on an independent, held-out test set of **14,655 faces
 | **ResNet50 (Frozen Backbone)** | 224 x 224 | 48.95% | 0.491 | 89.21% | 1.152 |
 | **ResNet50 (Fine-Tuned + Aug)** | **224 x 224** | **55.78%** | **0.568** | **94.12%** | **1.013** |
 
-### Key Insight on Accuracy:
-While 55.78% exact accuracy might look modest in standard object recognition, in facial age estimation it is exceptionally high. Crowdsourced human annotators agree with each other only ~60% of the time on apparent age (the Bayes error rate ceiling). Published benchmarks on FairFace (Kärkkäinen & Joo, 2021) achieved ~59.7%. Furthermore, **94.12% of ResNet50 predictions are within +/- 1 adjacent age bracket**, providing a reliable safety foundation for tiered age verification.
+### Evidence-Based Benchmark Context:
+* **Why 55.78% exact accuracy is high in facial age estimation:** Unlike object recognition where an object is deterministically a cat or a dog, human apparent age is noisy and subjective. Published academic literature (**Han et al., 2015, IEEE T-PAMI**) demonstrates that human inter-annotator agreement on facial age estimation achieves only **~50% to 60% exact agreement** within decade brackets, with a Mean Absolute Error (MAE) of 5 to 7 years. Published benchmark models trained on FairFace (**Kärkkäinen & Joo, 2021, IEEE/CVF WACV**) achieved **~59.7%** exact accuracy.
+* **The Off-By-One Safety Foundation:** **94.12% of our fine-tuned ResNet50 predictions are within +/- 1 adjacent age bracket**, providing a reliable basis for safety-buffered age gating.
 
 ---
 
-## Project Architecture & Roadmap
+## Project Roadmap
 
 ```
 Phase 1: Data Ingestion & Stratified Splitting  --> 01_data_ingestion_and_eda.ipynb
@@ -40,19 +66,19 @@ Phase 2: Architecture Design & Fine-Tuning       --> 02_model_training.ipynb
 Phase 3: Model Evaluation & Metric Baselines    --> 03_model_testing.ipynb
 Phase 4: Demographic Disparities Audit          --> 04_demographic_disparities.ipynb
 Phase 5: Image-Quality Robustness Stress-Test   --> 05_image_quality_robustness.ipynb
-Phase 6: Operational Policy Simulation (Next)   --> 06_policy_simulation.ipynb
+Phase 6: Operational Policy Simulation          --> 06_policy_simulation.ipynb
 ```
 
 ---
 
 ## Detailed Project Walkthrough
 
-### Phase 1: Data Ingestion, Consolidation & EDA
-* **Dataset:** Hugging Face FairFace (`0.25` margin padding). The 0.25 margin provides a tight crop that preserves critical age markers (forehead lines, jawline, neck, and hairline) while eliminating background distractions.
-* **Consolidation into 6 Ordinal Brackets:** FairFace's original 9 age bins were merged into 6 operationally meaningful categories to eliminate sample starvation at the extreme tails and match real-world regulatory policy boundaries:
+### Phase 1: Data Ingestion, Consolidation & EDA (`01_data_ingestion_and_eda.ipynb`)
+* **Dataset Selection:** Hugging Face FairFace (`0.25` margin padding). The 0.25 margin provides a tight crop that preserves critical age markers (forehead lines, jawline, neck, and hairline) while eliminating background distractions.
+* **Consolidation into 6 Ordinal Brackets:** FairFace original 9 age bins were merged into 6 operationally grounded categories to eliminate sample starvation at the extreme tails and match statutory policy boundaries:
   * `0-9` (Children)
-  * `10-19` (Teens / Minor threshold)
-  * `20-29` (Young adults / Dominant cohort)
+  * `10-19` (Teens / Statutory Minor boundary)
+  * `20-29` (Young adults / Dominant demographic cohort)
   * `30-39` (Working adults)
   * `40-59` (Middle-aged adults)
   * `60+` (Seniors)
@@ -64,9 +90,9 @@ Phase 6: Operational Policy Simulation (Next)   --> 06_policy_simulation.ipynb
 
 ---
 
-### Phase 2: Model Architecture & Training Strategy
+### Phase 2: Architecture Design & Training Strategy (`02_model_training.ipynb`)
 
-We evaluated two distinct paradigms:
+We evaluated two distinct modeling paradigms:
 
 #### 1. Minimal Architectural Baseline (3-Block ConvNet from Scratch)
 * 3 convolutional blocks (Conv2D -> BatchNorm -> ReLU -> MaxPooling2D -> Dropout) followed by Dense layers (~300,000 parameters).
@@ -83,16 +109,16 @@ We evaluated two distinct paradigms:
 
 ---
 
-### Phase 3: Demographic Disparities & Algorithmic Fairness Audit
+### Phase 3: Demographic Disparities Audit (`04_demographic_disparities.ipynb`)
 
-Using the 14,655 held-out test predictions, we audited algorithmic fairness across **Gender**, **7 Racial Categories**, and **14 Intersectional Subgroups** (Race x Gender) under the framework of the **EU AI Act (Article 10)**, **GDPR Recital 71**, and the **Four-Fifths (80%) Rule**:
+Using the 14,655 held-out test predictions, we audited algorithmic fairness across **Gender**, **7 Racial Categories**, and **14 Intersectional Subgroups** (Race x Gender) under the framework of the **EU AI Act (Article 10)**, **GDPR Recital 71**, and the **Four-Fifths (80%) Rule (US EEOC 29 C.F.R. § 1607.4(D))**:
 
 #### 1. Gender Disparity & Directional Error Asymmetry
 * **Exact Accuracy:** Male accuracy was **57.31%**; Female accuracy was **54.05%** (a 3.26 percentage point gap).
 * **Systematic Directional Bias:**
   * Women are systematically predicted **younger** than their true age (mean directional error: **-0.096 brackets**).
   * Men are systematically predicted **older** than their true age (mean directional error: **+0.067 brackets**).
-  * **Societal & Biological Cause:** Cosmetic use, hair styling, societal anti-aging skincare, and makeup smooth high-frequency facial gradients, biasing computer vision models toward younger predictions for adult women.
+  * **Empirical Driver:** Societal cosmetics, hair styling, skincare regimens, and photographic filtering smooth high-frequency facial gradients, biasing computer vision models toward younger predictions for adult women.
 
 #### 2. Racial Disparities
 * Accuracy spread ranged from **53.46% (Black)** to **58.02% (Middle Eastern)**, a maximum gap of 4.56 percentage points.
@@ -104,12 +130,12 @@ Using the 14,655 held-out test predictions, we audited algorithmic fairness acro
   * **Black Females** achieved the lowest accuracy: **49.5%**.
   * **The Intersectional Gap:** While Black males scored 57.4%, Black females dropped to 49.5% (an ~8-point intersectional penalty).
 * **Regulatory Four-Fifths (80%) Compliance:**
-  $$\text{Disparity Ratio} = \frac{\text{Lowest Subgroup Accuracy}}{\text{Highest Subgroup Accuracy}} = \frac{49.5\%}{58.9\%} = 84.0\%$$
+  Disparity Ratio = (Lowest Subgroup Accuracy) / (Highest Subgroup Accuracy) = 49.5% / 58.9% = **84.0%**.
   Because 84.0% exceeds the 80.0% statutory threshold, the model satisfies standard non-discrimination benchmarks under clean imaging conditions.
 
 ---
 
-### Phase 4: Image-Quality Robustness Stress-Testing
+### Phase 4: Image-Quality Robustness Stress-Testing (`05_image_quality_robustness.ipynb`)
 
 Real-world users submit selfies taken with shaky hands, low-end webcams, in dark rooms, or compressed over messaging apps. In notebook `05`, we stress-tested ResNet50 against four realistic camera corruptions across 5 severity levels:
 
@@ -129,7 +155,7 @@ Robustness Spectrum:
 | **JPEG Compression** | 58.3% | 58.3% | 55.7% | 33.3% | 57.1% | **q < 10 (Highly resilient down to q=25)** |
 
 #### 2. The Low-Light Fairness Trap
-The most hazardous finding of this project: **Poor image quality dynamically exacerbates demographic bias.**
+The most hazardous empirical finding of this project: **Poor image quality dynamically exacerbates demographic bias.**
 * In dim lighting (gamma = 0.4), accuracy for **Black individuals collapsed from 43.6% down to 20.5%** (hovering just above random chance 16.7%).
 * In contrast, East Asian faces retained **46.2%** accuracy under the exact same lighting.
 * **Fairness Violation:** The Four-Fifths disparity ratio crashed from **63.0% down to 44.4%**, severely violating non-discrimination standards.
@@ -146,6 +172,23 @@ If an image fails any gate, the system refuses to predict and prompts the user w
 
 ---
 
+### Phase 5: Operational Policy Simulation (`06_policy_simulation.ipynb`)
+
+In real-world deployment, platforms do not use raw predictions directly. They enforce safety-buffered operational policies modeled after retail verification standards (**British Standards Institution PAS 1296:2018** and **ISO/IEC 27566**):
+
+| Operational Policy | Rule Definition | Safety Risk (Minors Passed) | Friction Rate (Adults Challenged) | Total Population Challenged |
+| :--- | :--- | :--- | :--- | :--- |
+| **Challenge 18 (Zero Buffer)** | Pass if predicted bracket >= 20+ | **15.25% (550 / 3,606)** | **9.77% (1,079 / 11,049)** | 28.22% (4,135 / 14,655) |
+| **Challenge 21 (Moderate Buffer)** | Pass if predicted 20+ AND P(Adult) >= 0.85 | **4.66% (168 / 3,606)** | **30.28% (3,346 / 11,049)** | 46.29% (6,784 / 14,655) |
+| **Challenge 25 (High Safety Buffer)** | Pass if predicted 30+ OR (20-29 with P(Adult) >= 0.95) | **3.63% (131 / 3,606)** | **38.84% (4,291 / 11,049)** | 52.99% (7,766 / 14,655) |
+
+#### Operational Findings:
+1. **Challenge 18 is Legally Unviable:** A zero-buffer approach mistakenly passes **15.25% of true minors**, creating severe regulatory liability under the UK Online Safety Act and EU DSA.
+2. **Challenge 21 Cuts Risk by 70%:** Introducing an 85% adult confidence buffer cuts minor leakage from 15.25% down to **4.66%**, at the commercial cost of requiring 30.28% of adults to produce physical ID.
+3. **The Demographic Friction Gap:** Because adult women are predicted younger than men, enforcing Challenge 21 challenges **41.7% of adult females** for physical ID compared to only **20.4% of adult males** - meaning women bear more than double the manual verification burden.
+
+---
+
 ## Repository Structure
 
 ```
@@ -155,6 +198,7 @@ If an image fails any gate, the system refuses to predict and prompts the user w
 |-- 03_model_testing.ipynb               # Test evaluation (14,655 faces), confusion matrices, custom inference
 |-- 04_demographic_disparities.ipynb     # Fairness audit across gender, 7 races, 14 subgroups, 80% rule
 |-- 05_image_quality_robustness.ipynb    # Synthetic corruptions, cliff edge analysis, pre-flight quality gate
+|-- 06_policy_simulation.ipynb           # Commercial policy simulation (Challenge 18/21/25), safety vs friction
 |-- .gitignore                           # Excludes large weights, cached metadata, and local predictions
 `-- README.md                            # Comprehensive project documentation
 ```
@@ -182,10 +226,23 @@ pip install tensorflow datasets pandas numpy matplotlib seaborn scikit-learn pil
 3. Run `03_model_testing.ipynb` to regenerate `test_predictions.csv` on the 14,655 test split.
 4. Run `04_demographic_disparities.ipynb` to reproduce the fairness audit tables and heatmaps.
 5. Run `05_image_quality_robustness.ipynb` to execute the degradation sweeps and pre-flight quality gate.
+6. Run `06_policy_simulation.ipynb` to execute the operational policy threshold simulations.
 
 ---
 
-## Author & Acknowledgements
+## References & Legal Frameworks
+* **FairFace Dataset:** Kärkkäinen, K., & Joo, J. (2021). FairFace: Face Attribute Dataset with Balanced Race, Gender, and Age for Bias Measurement and Mitigation. *IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)*.
+* **Human Age Estimation Baselines:** Han, H., Otto, C., Liu, X., & Jain, A. K. (2015). Demographic Estimation from Face Images: Human vs. Machine Performance. *IEEE Transactions on Pattern Analysis and Machine Intelligence (T-PAMI)*, 37(6), 1148-1161.
+* **Demographic Bias in Vision:** Buolamwini, J., & Gebru, T. (2018). Gender Shades: Intersectional Accuracy Disparities in Commercial Gender Classification. *Proceedings of Machine Learning Research (PMLR)*, 81, 1-15.
+* **Statutory Frameworks:**
+  * UK Online Safety Act 2023 (Part 3, Section 12: Duty to protect children from harmful content).
+  * UK Ofcom (2022). Children and Parents: Media Use and Attitudes Report.
+  * EU Digital Services Act (Regulation (EU) 2022/2065, Article 28: Protection of minors).
+  * EU Artificial Intelligence Act (Regulation (EU) 2024/1689, Article 10: Data governance and bias mitigation in high-risk AI).
+  * US Equal Employment Opportunity Commission (EEOC) Uniform Guidelines on Employee Selection Procedures, 29 C.F.R. § 1607.4(D) (The Four-Fifths / 80% Rule).
+  * British Standards Institution (BSI) PAS 1296:2018 & ISO/IEC 27566 (Age Assurance Systems).
+
+---
+
+## Author
 * **Developer:** Sona Maharjan
-* **Dataset:** FairFace: Face Attribute Dataset with Balanced Race, Gender, and Age (Kärkkäinen & Joo, 2021)
-* **Framework:** TensorFlow / Keras & Hugging Face Datasets
